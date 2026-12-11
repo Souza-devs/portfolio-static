@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validar-site:
+    name: Validar site estático
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir arquivos essenciais
+        run: |
+          test -f index.html
+          test -f README.md
+          test -f vercel.json
+          python3 -m json.tool vercel.json > /dev/null
+      - name: Conferir referências locais do HTML
+        run: |
+          python3 - <<'PY'
+          import re, pathlib, sys
+          html = pathlib.Path("index.html").read_text(encoding="utf-8")
+          refs = sorted(set(re.findall(r'(?:src|href)="(\./[^"#]+)"', html)))
+          missing = [r for r in refs if not pathlib.Path(r[2:]).exists()]
+          for r in refs:
+              print(("OK  " if r not in missing else "FALTA ") + r)
+          sys.exit(1 if missing else 0)
+          PY
